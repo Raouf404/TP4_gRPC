@@ -19,9 +19,14 @@ Fichier : `contrats/src/main/proto/hotel/v1/hotel.proto`
 | Méthode | Ce qu'elle fait | Mode | Pourquoi ce mode |
 | --- | --- | --- | --- |
 | `RechercherOffres` | offres libres pour un séjour, au tarif de l'agence | unaire | un hôtel répond d'un bloc, vite, depuis ses données ; le flux est le rôle de l'agence (A5) |
-| `ConsulterOffre` | détail d'une offre | unaire | une question, une réponse |
+| `ConsulterOffre` | détail d'une offre, par son identifiant **et le séjour** | unaire | une question, une réponse |
 | `ObtenirPhoto` | image d'une chambre | unaire | une image de taille raisonnable tient dans un message |
 | `Reserver` | crée une réservation, rejouable | unaire | une demande, une référence |
+
+**Le séjour dans `ConsulterOffre`** : le sujet dit « par son identifiant ». Nous demandons aussi le séjour, parce
+que l'offre affiche un prix de séjour (tarif partenaire × nombre de nuits) et une disponibilité, qui n'ont pas de
+sens sans dates. Sans séjour, il faudrait rendre un prix par nuit, différent de celui de la recherche ; le client
+comparerait deux prix qui ne disent pas la même chose.
 
 **Un message par méthode** : chaque méthode évolue seule. Ajouter un filtre à la recherche ne change pas la
 requête de réservation ; et un client lit exactement ce que sa méthode rend, pas un message fourre-tout aux
@@ -32,10 +37,10 @@ champs à moitié remplis.
 | Donnée | Représentation | Pourquoi |
 | --- | --- | --- |
 | Prix | `Montant { int64 centimes; string devise }` | jamais de `double` : 0,1 + 0,2 ≠ 0,3 en virgule flottante ; les centimes sont exacts |
-| Date | `Date { annee; mois; jour }` | une nuit n'a ni heure ni fuseau ; pas de chaîne à analyser |
+| Date | `Date { annee; mois; jour }` | une nuit n'a ni heure ni fuseau ; pas de chaîne à analyser. Le type n'interdit pas une date impossible (`Date{2027, 2, 31}` s'écrit) : l'hôtel valide → `INVALID_ARGUMENT` |
 | Séjour | `Sejour { arrivee; depart; nb_personnes }` | un seul objet réutilisé par recherche, consultation et réservation |
 | Photo | `Photo { bytes contenu; string type_media }` | binaire brut, pas de base64 (+33 % de taille, décodage inutile) ; le type de média dit comment l'ouvrir |
-| Photo : où ? | méthode à part `ObtenirPhoto` | la recherche reste légère (TP 3, bonus D : jusqu'à 480× moins d'octets sans l'image) |
+| Photo : où ? | méthode à part `ObtenirPhoto` | la recherche reste légère (TP 3, bonus D : jusqu'à 480× moins d'octets sans l'image) ; et gRPC limite par défaut un message reçu à 4 Mo : une recherche portant plusieurs photos dépasserait vite cette limite, une photo seule par appel reste en dessous |
 | Prix maximal | `Montant prix_max` (message) | facultatif : un champ message a une présence explicite, absent ≠ 0 |
 | Clé de rejeu | `string cle_idempotence` dans `ReserverRequete` | fait partie de la demande ; traverse les trois niveaux sans dépendre des en-têtes |
 
@@ -84,6 +89,7 @@ Aucun champ n'a donc besoin de `optional`.
 | Agence connue, autorisée seulement à rechercher (configuration de l'hôtel), qui tente de réserver | `PERMISSION_DENIED` | ne réessaie pas, contacte l'hôtel | l'identité est prouvée, c'est le droit qui manque (≠ `UNAUTHENTICATED`) |
 | Dates incohérentes, `nb_personnes` ≤ 0, date impossible, champ obligatoire absent | `INVALID_ARGUMENT` | corrige la demande | faux quel que soit l'état de l'hôtel (≠ `FAILED_PRECONDITION`) |
 | Offre inconnue | `NOT_FOUND` | n'insiste pas, relance une recherche | la cible n'existe pas, rien n'entre en conflit |
+| `ObtenirPhoto` sur une offre sans photo | `NOT_FOUND` | n'affiche pas d'image (`a_une_photo` évite l'appel) | la ressource demandée, la photo, n'existe pas ; pas `FAILED_PRECONDITION` : aucun changement d'état ne la fera apparaître |
 | Chambre déjà prise pour ces nuits | `FAILED_PRECONDITION` | propose une autre offre | la demande est valide mais l'état de l'hôtel s'y oppose ; pas `ALREADY_EXISTS` : la réservation de ce client n'existe pas |
 | Même `cle_idempotence`, autre demande | `ALREADY_EXISTS` | génère une nouvelle clé | la clé est déjà prise par une autre réservation |
 | Hôtel surchargé, base indisponible | `UNAVAILABLE` | réessaie plus tard (réservation : avec la **même** clé) | panne passagère, la demande n'est pas en cause |
@@ -106,3 +112,6 @@ hotel.agences.agence2.peut-reserver=false
 2. L'hôtel cherche d'abord (agence, clé) : trouvée → même réservation, `deja_traitee = true`, rien n'est créé.
 3. Sinon il vérifie, réserve et enregistre la clé **avec** la réservation, dans la même transaction JPA, sous
    une contrainte d'unicité (agence, clé) : un rejeu reste reconnu après redémarrage.
+
+
+ 

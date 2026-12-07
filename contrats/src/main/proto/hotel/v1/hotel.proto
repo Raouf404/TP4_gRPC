@@ -93,7 +93,8 @@ message Montant {
 }
 
 // Une date de calendrier, sans heure ni fuseau : une nuit d'hôtel n'a pas d'heure.
-// Trois entiers plutôt qu'une chaîne : pas d'analyse de texte, et une date illisible est impossible à écrire.
+// Trois entiers plutôt qu'une chaîne : pas de texte à analyser ni de format à deviner. Le type n'empêche pas
+// une date impossible (31 février) : l'hôtel valide chaque date et répond INVALID_ARGUMENT.
 message Date {
   int32 annee = 1;
   int32 mois = 2;             // 1 à 12
