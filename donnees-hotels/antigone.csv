@@ -1,0 +1,4 @@
+id;type_chambre;nb_lits;prix_nuit_centimes;photo
+1;Chambre double;2;9900;antigone-1.jpg
+2;Chambre simple;1;6000;antigone-2.jpg
+3;Chambre familiale;4;16000;antigone-3.jpg

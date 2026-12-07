@@ -1,0 +1,5 @@
+id;type_chambre;nb_lits;prix_nuit_centimes;photo
+1;Chambre double;2;8900;chambre-1.jpg
+2;Chambre familiale;4;14500;chambre-2.jpg
+3;Chambre simple;1;5500;chambre-3.jpg
+4;Suite;3;21000;
