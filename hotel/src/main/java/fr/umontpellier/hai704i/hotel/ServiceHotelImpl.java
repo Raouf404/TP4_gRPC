@@ -4,6 +4,9 @@ import fr.umontpellier.hai704i.contrats.hotel.v1.*;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -47,6 +50,25 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
             out.onCompleted();
         } catch (StatusRuntimeException e) {
             out.onError(e);
+        }
+    }
+
+    @Override
+    public void obtenirPhoto(ObtenirPhotoRequete req, StreamObserver<ObtenirPhotoReponse> out) {
+        var chambre = catalogue.parId(req.getOffreId()).orElse(null);
+        if (chambre == null || chambre.photo().isBlank()) {
+            out.onError(Status.NOT_FOUND.withDescription("pas de photo pour l'offre " + req.getOffreId()).asRuntimeException());
+            return;
+        }
+        try {
+            Path fichier = config.photos().resolve(chambre.photo());
+            var photo = Photo.newBuilder()
+                    .setContenu(com.google.protobuf.ByteString.copyFrom(Files.readAllBytes(fichier)))
+                    .setTypeMedia(Files.probeContentType(fichier) != null ? Files.probeContentType(fichier) : "application/octet-stream");
+            out.onNext(ObtenirPhotoReponse.newBuilder().setPhoto(photo).build());
+            out.onCompleted();
+        } catch (IOException e) {
+            out.onError(Status.INTERNAL.withDescription("photo illisible").asRuntimeException());
         }
     }
 

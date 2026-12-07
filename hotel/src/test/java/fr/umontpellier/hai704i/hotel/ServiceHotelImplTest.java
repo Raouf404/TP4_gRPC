@@ -70,4 +70,12 @@ class ServiceHotelImplTest {
         assertEquals(Status.Code.NOT_FOUND, code(() -> hotel.consulterOffre(
                 ConsulterOffreRequete.newBuilder().setOffreId("X").setSejour(sejour(10, 11, 2)).build())));
     }
+
+    @Test
+    void photoTypee() {
+        var photo = hotel.obtenirPhoto(ObtenirPhotoRequete.newBuilder().setOffreId("1").build()).getPhoto();
+        assertEquals("image/jpeg", photo.getTypeMedia());
+        assertTrue(photo.getContenu().size() > 0);
+        assertEquals(Status.Code.NOT_FOUND, code(() -> hotel.obtenirPhoto(ObtenirPhotoRequete.newBuilder().setOffreId("4").build())));
+    }
 }
