@@ -1,0 +1,9 @@
+{
+  "source": "https://github.com/postmanlabs/postman-plugin",
+  "commit": "c4aa1474df893d3e5c97bcf63352609e23286732",
+  "path": "install/",
+  "files": {
+    "install.sh": "8169fe048995eebe8958138e7e908ecef14d6571ba346fb614fb290d6f8b897b",
+    "install.ps1": "0459b996f3cea640f95f4473c221355cdc03dc0d5b790e41edde390f973fb208"
+  }
+}

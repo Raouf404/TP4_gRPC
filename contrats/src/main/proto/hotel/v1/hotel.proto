@@ -1,0 +1,155 @@
+// Contrat du service de l'hôtel — TP 4 HAI704I.
+// Partagé par l'hôtel (serveur) et l'agence (cliente). Aucun code serveur n'est partagé.
+// Les classes Java sont engendrées par Maven à chaque construction : ne jamais les modifier.
+
+syntax = "proto3";
+
+// Paquet Protobuf : l'espace de noms SUR LE FIL (nom complet du service : hai704i.hotel.v1.ServiceHotel).
+// Le « v1 » permet de publier un jour une v2 incompatible à côté de la v1, sans casser les anciens clients.
+package hai704i.hotel.v1;
+
+// Paquet Java : où sont rangées les classes engendrées. Ne voyage pas sur le fil.
+option java_package = "fr.umontpellier.hai704i.contrats.hotel.v1";
+// Une classe Java par message, au lieu d'une seule classe géante.
+option java_multiple_files = true;
+
+// ---------------------------------------------------------------------------------------------------------
+// Le service : quatre méthodes unaires.
+// Un hôtel répond vite et d'un bloc à partir de ses propres données : un flux n'apporterait rien ici.
+// Le flux est le rôle de l'agence (A5), qui attend plusieurs hôtels de vitesses différentes.
+// ---------------------------------------------------------------------------------------------------------
+service ServiceHotel {
+  // Les offres libres pour un séjour, au tarif de l'agence qui appelle. Aucune offre : liste vide, statut OK.
+  rpc RechercherOffres (RechercherOffresRequete) returns (RechercherOffresReponse);
+
+  // Le détail d'une offre, ou NOT_FOUND.
+  rpc ConsulterOffre (ConsulterOffreRequete) returns (ConsulterOffreReponse);
+
+  // La photo d'une chambre, à part : la recherche reste légère, l'image n'est chargée que si on la demande.
+  rpc ObtenirPhoto (ObtenirPhotoRequete) returns (ObtenirPhotoReponse);
+
+  // Réserver. Rejouable : la même cle_idempotence rend la même réservation, sans en créer une seconde.
+  rpc Reserver (ReserverRequete) returns (ReserverReponse);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Une requête et une réponse PAR méthode : chaque méthode peut évoluer seule (ajouter un champ à la
+// recherche ne touche pas la réservation). Les types communs ci-dessous sont des briques, pas des réponses.
+// ---------------------------------------------------------------------------------------------------------
+
+message RechercherOffresRequete {
+  Sejour sejour = 1;
+  // Facultatif. Un message a une présence explicite : absent (pas de plafond) se distingue d'un plafond à 0.
+  Montant prix_max = 2;
+}
+
+message RechercherOffresReponse {
+  Hotel hotel = 1;            // ce dont l'agence a besoin pour présenter les offres
+  repeated Offre offres = 2;  // vide si rien n'est libre : ce n'est pas une erreur
+}
+
+message ConsulterOffreRequete {
+  string offre_id = 1;
+  Sejour sejour = 2;          // le prix d'une offre dépend du séjour
+}
+
+message ConsulterOffreReponse {
+  Hotel hotel = 1;
+  Offre offre = 2;
+}
+
+message ObtenirPhotoRequete {
+  string offre_id = 1;
+}
+
+message ObtenirPhotoReponse {
+  Photo photo = 1;
+}
+
+message ReserverRequete {
+  // Choisie par le client (UUID), identique à chaque réessai de la même demande.
+  // Dans le message et non en métadonnées : elle fait partie de la demande et doit traverser
+  // comparateur → agence → hôtel sans dépendre de la façon dont chaque maillon gère ses en-têtes.
+  string cle_idempotence = 1;
+  string offre_id = 2;
+  Sejour sejour = 3;
+  Personne client = 4;
+}
+
+message ReserverReponse {
+  Reservation reservation = 1;
+  // true si cette demande avait déjà été traitée (rejeu) : rien n'a été créé cette fois.
+  bool deja_traitee = 2;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Types communs
+// ---------------------------------------------------------------------------------------------------------
+
+// Un prix : un entier en centimes, jamais un double (0.1 + 0.2 != 0.3 en virgule flottante).
+message Montant {
+  int64 centimes = 1;
+  string devise = 2;          // code ISO 4217, "EUR"
+}
+
+// Une date de calendrier, sans heure ni fuseau : une nuit d'hôtel n'a pas d'heure.
+// Trois entiers plutôt qu'une chaîne : pas d'analyse de texte, et une date illisible est impossible à écrire.
+message Date {
+  int32 annee = 1;
+  int32 mois = 2;             // 1 à 12
+  int32 jour = 3;             // 1 à 31
+}
+
+// Un séjour : arrivée, départ (exclu), nombre de personnes.
+message Sejour {
+  Date arrivee = 1;
+  Date depart = 2;
+  int32 nb_personnes = 3;     // 0 = non renseigné → INVALID_ARGUMENT
+}
+
+message Adresse {
+  string pays = 1;
+  string ville = 2;
+  string rue = 3;
+  string numero = 4;          // chaîne : "12 bis"
+}
+
+message Hotel {
+  string nom = 1;
+  Adresse adresse = 2;
+  int32 categorie = 3;        // 1 à 5 étoiles
+}
+
+// Une offre : une chambre libre pour le séjour demandé, au prix de l'agence qui appelle.
+// Le prix de base de la chambre n'y figure PAS : il ne sort jamais de l'hôtel.
+message Offre {
+  string id = 1;              // unique dans CET hôtel seulement (l'agence le préfixera en A5)
+  string type_chambre = 2;
+  int32 nb_lits = 3;
+  Montant prix_sejour = 4;    // tarif partenaire × nombre de nuits
+  bool a_une_photo = 5;       // pour savoir s'il vaut la peine d'appeler ObtenirPhoto
+}
+
+// Une image en binaire : bytes, pas de base64 (un tiers plus lourd, et un décodage inutile).
+message Photo {
+  bytes contenu = 1;
+  string type_media = 2;      // "image/jpeg", "image/png" : pour enregistrer et ouvrir le fichier
+}
+
+message Personne {
+  string nom = 1;
+  string prenom = 2;
+}
+
+message Reservation {
+  string reference = 1;
+  string offre_id = 2;
+  Sejour sejour = 3;
+  Personne client = 4;
+  Montant prix = 5;
+}
+
+// Ne circulent JAMAIS dans les messages :
+//  - l'identité et le secret de l'agence : en métadonnées, à chaque appel (voir docs/A1-contrat.md) ;
+//  - le prix de base et les tarifs des autres agences ;
+//  - toute donnée de paiement.

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Module « contrats » : uniquement les .proto et le code qu'on en engendre (messages + stubs).
+     C'est la SEULE chose que l'hôtel, l'agence et le comparateur partagent. Aucun code serveur ici. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>fr.umontpellier.hai704i</groupId>
+    <artifactId>tp4-grpc</artifactId>
+    <version>1.0.0</version>
+  </parent>
+
+  <artifactId>contrats</artifactId>
+  <name>Contrats gRPC</name>
+
+  <dependencies>
+    <!-- Nécessaires pour compiler les classes engendrées -->
+    <dependency>
+      <groupId>com.google.protobuf</groupId>
+      <artifactId>protobuf-java</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.grpc</groupId>
+      <artifactId>grpc-protobuf</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.grpc</groupId>
+      <artifactId>grpc-stub</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Lit src/main/proto/**/*.proto et écrit les classes Java dans target/generated-sources/protobuf,
+           à chaque construction. Ces classes ne sont ni modifiées ni versionnées (voir .gitignore). -->
+      <plugin>
+        <groupId>io.github.ascopes</groupId>
+        <artifactId>protobuf-maven-plugin</artifactId>
+        <version>${protobuf-maven-plugin.version}</version>
+        <configuration>
+          <!-- protoc, téléchargé depuis Maven Central pour le système courant -->
+          <protoc kind="binary-maven">
+            <version>${protobuf.version}</version>
+          </protoc>
+          <plugins>
+            <!-- le greffon qui engendre les stubs et la classe de base du service -->
+            <plugin kind="binary-maven">
+              <groupId>io.grpc</groupId>
+              <artifactId>protoc-gen-grpc-java</artifactId>
+              <version>${grpc.version}</version>
+            </plugin>
+          </plugins>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
