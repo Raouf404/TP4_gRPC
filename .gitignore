@@ -13,3 +13,4 @@ donnees/
 *.pem
 *.key
 .env
+Postman/
