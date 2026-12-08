@@ -101,9 +101,14 @@ Les identités, secrets et droits des agences sont dans la configuration de l'h�
 
 ```properties
 hotel.agences.agence1.secret=${SECRET_AGENCE1:secret-agence-1}
+hotel.agences.agence1.tarif-pourcent=90
 hotel.agences.agence1.peut-reserver=true
 hotel.agences.agence2.secret=${SECRET_AGENCE2:secret-agence-2}
-hotel.agences.agence2.peut-reserver=false
+hotel.agences.agence2.tarif-pourcent=95
+hotel.agences.agence2.peut-reserver=true
+hotel.agences.lecture.secret=${SECRET_LECTURE:secret-lecture}
+hotel.agences.lecture.tarif-pourcent=100
+hotel.agences.lecture.peut-reserver=false
 ```
 
 ### Rejeu d'une réservation

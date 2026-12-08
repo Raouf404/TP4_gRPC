@@ -5,22 +5,72 @@ import static org.junit.jupiter.api.Assertions.*;
 import fr.umontpellier.hai704i.contrats.hotel.v1.*;
 import io.grpc.*;
 import io.grpc.inprocess.*;
+import io.grpc.stub.MetadataUtils;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.*;
 
 class ServiceHotelImplTest {
     static final Path DONNEES = Path.of("../donnees-hotels");
     static Server serveur;
     static ManagedChannel canal;
+    /** agence1 : tarif 100 % (prix = prix de base, les tests A2 restent valables) */
     static ServiceHotelGrpc.ServiceHotelBlockingStub hotel;
+    /** agence2 : tarif 90 % */
+    static ServiceHotelGrpc.ServiceHotelBlockingStub agence2;
+    /** lecture : peut chercher, pas réserver */
+    static ServiceHotelGrpc.ServiceHotelBlockingStub lecture;
+    static ServiceHotelGrpc.ServiceHotelBlockingStub anonyme;
+    static ServiceHotelGrpc.ServiceHotelBlockingStub mauvaisSecret;
+
+    /** Des réservations en mémoire : le test ne dépend pas de JPA. */
+    static class ReservationsMemoire implements Reservations {
+        final List<Reservation> liste = new ArrayList<>();
+
+        public Optional<Reservation> parCle(String agence, String cle) {
+            return liste.stream().filter(r -> r.agence().equals(agence) && r.cleIdempotence().equals(cle)).findFirst();
+        }
+
+        public boolean chambrePrise(String offreId, LocalDate a, LocalDate d) {
+            return liste.stream().anyMatch(r -> r.offreId().equals(offreId) && r.arrivee().isBefore(d) && r.depart().isAfter(a));
+        }
+
+        public Reservation enregistrer(Reservation r) {
+            liste.add(r);
+            return r;
+        }
+    }
+
+    static final ReservationsMemoire RESERVATIONS = new ReservationsMemoire();
 
     @BeforeAll
     static void demarrer() throws Exception {
         var config = new HotelConfig("Test", 4, "France", "Montpellier", "Rue", "1", DONNEES.resolve("peyrou.csv"), DONNEES.resolve("photos"));
+        var partenaires = new Partenaires(Map.of(
+                "agence1", new Partenaires.Partenaire("s1", 100, true),
+                "agence2", new Partenaires.Partenaire("s2", 90, true),
+                "lecture", new Partenaires.Partenaire("s3", 100, false)));
+        var service = new ServiceHotelImpl(config, new Catalogue(config), partenaires, RESERVATIONS);
         serveur = InProcessServerBuilder.forName("t").directExecutor()
-                .addService(new ServiceHotelImpl(config, new Catalogue(config))).build().start();
+                .addService(ServerInterceptors.intercept(service, new IdentiteAgence(partenaires))).build().start();
         canal = InProcessChannelBuilder.forName("t").directExecutor().build();
-        hotel = ServiceHotelGrpc.newBlockingStub(canal);
+        anonyme = ServiceHotelGrpc.newBlockingStub(canal);
+        hotel = en("agence1", "s1");
+        agence2 = en("agence2", "s2");
+        lecture = en("lecture", "s3");
+        mauvaisSecret = en("agence1", "faux");
+    }
+
+    /** Un stub qui envoie agence-id et agence-secret en métadonnées à chaque appel. */
+    static ServiceHotelGrpc.ServiceHotelBlockingStub en(String id, String secret) {
+        var md = new Metadata();
+        md.put(IdentiteAgence.AGENCE_ID, id);
+        md.put(IdentiteAgence.AGENCE_SECRET, secret);
+        return anonyme.withInterceptors(MetadataUtils.newAttachHeadersInterceptor(md));
     }
 
     @AfterAll
@@ -40,6 +90,14 @@ class ServiceHotelImplTest {
     static Status.Code code(Runnable appel) {
         return assertThrows(StatusRuntimeException.class, appel::run).getStatus().getCode();
     }
+
+    static ReserverRequete demande(String cle, String offre, int arrivee, int depart) {
+        return ReserverRequete.newBuilder().setCleIdempotence(cle).setOffreId(offre)
+                .setSejour(sejour(arrivee, depart, 2))
+                .setClient(Personne.newBuilder().setNom("Lovelace").setPrenom("Ada")).build();
+    }
+
+    // ---------------------------------------------------------------- A2
 
     @Test
     void rechercheRendOffresAuPrixDuSejour() {
@@ -77,5 +135,62 @@ class ServiceHotelImplTest {
         assertEquals("image/jpeg", photo.getTypeMedia());
         assertTrue(photo.getContenu().size() > 0);
         assertEquals(Status.Code.NOT_FOUND, code(() -> hotel.obtenirPhoto(ObtenirPhotoRequete.newBuilder().setOffreId("4").build())));
+    }
+
+    // ---------------------------------------------------------------- A3.1 : qui appelle ?
+
+    @Test
+    void agenceAbsenteOuSecretFauxRefusee() {
+        var req = RechercherOffresRequete.newBuilder().setSejour(sejour(10, 12, 2)).build();
+        assertEquals(Status.Code.UNAUTHENTICATED, code(() -> anonyme.rechercherOffres(req)));
+        assertEquals(Status.Code.UNAUTHENTICATED, code(() -> mauvaisSecret.rechercherOffres(req)));
+        assertEquals(Status.Code.UNAUTHENTICATED, code(() -> en("inconnue", "s1").rechercherOffres(req)));
+    }
+
+    @Test
+    void deuxAgencesVoientDeuxPrix() {
+        var req = ConsulterOffreRequete.newBuilder().setOffreId("1").setSejour(sejour(10, 11, 2)).build();
+        assertEquals(8900, hotel.consulterOffre(req).getOffre().getPrixSejour().getCentimes());
+        assertEquals(8010, agence2.consulterOffre(req).getOffre().getPrixSejour().getCentimes());
+    }
+
+    @Test
+    void agenceEnLectureSeuleNePeutPasReserver() {
+        assertEquals(Status.Code.PERMISSION_DENIED, code(() -> lecture.reserver(demande("L-1", "1", 1, 2))));
+    }
+
+    // ---------------------------------------------------------------- A3.2 : réserver, rejouer
+
+    @Test
+    void rejeuRendLaMemeReservationSansDoublon() {
+        var premiere = hotel.reserver(demande("cle-rejeu", "2", 20, 22));
+        var rejeu = hotel.reserver(demande("cle-rejeu", "2", 20, 22));
+        assertFalse(premiere.getDejaTraitee());
+        assertTrue(rejeu.getDejaTraitee());
+        assertEquals(premiere.getReservation().getReference(), rejeu.getReservation().getReference());
+        assertEquals(1, RESERVATIONS.liste.stream().filter(r -> r.cleIdempotence().equals("cle-rejeu")).count());
+    }
+
+    @Test
+    void chambrePriseRefuseeEtAbsenteDeLaRecherche() {
+        hotel.reserver(demande("cle-a", "4", 24, 27));
+        assertEquals(Status.Code.FAILED_PRECONDITION, code(() -> agence2.reserver(demande("cle-b", "4", 26, 28))));
+        var offres = hotel.rechercherOffres(RechercherOffresRequete.newBuilder().setSejour(sejour(25, 26, 2)).build());
+        assertTrue(offres.getOffresList().stream().noneMatch(o -> o.getId().equals("4")));
+    }
+
+    @Test
+    void memeCleAutreDemande() {
+        hotel.reserver(demande("cle-x", "1", 1, 2));
+        assertEquals(Status.Code.ALREADY_EXISTS, code(() -> hotel.reserver(demande("cle-x", "1", 3, 4))));
+    }
+
+    @Test
+    void demandesMalFormeesEtOffreInconnue() {
+        assertEquals(Status.Code.NOT_FOUND, code(() -> hotel.reserver(demande("cle-n", "X", 1, 2))));
+        assertEquals(Status.Code.INVALID_ARGUMENT, code(() -> hotel.reserver(demande("cle-d", "1", 5, 4))));
+        assertEquals(Status.Code.INVALID_ARGUMENT, code(() -> hotel.reserver(demande("", "1", 1, 2))));
+        var tropDeMonde = demande("cle-p", "1", 1, 2).toBuilder().setSejour(sejour(1, 2, 9)).build();
+        assertEquals(Status.Code.INVALID_ARGUMENT, code(() -> hotel.reserver(tropDeMonde)));
     }
 }

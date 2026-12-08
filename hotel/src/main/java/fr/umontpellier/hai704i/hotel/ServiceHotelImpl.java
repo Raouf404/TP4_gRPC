@@ -10,29 +10,41 @@ import java.nio.file.Path;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
 class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
     private final HotelConfig config;
     private final Catalogue catalogue;
+    private final Partenaires partenaires;
+    private final Reservations reservations;
 
-    ServiceHotelImpl(HotelConfig config, Catalogue catalogue) {
+    /** Vérifier puis enregistrer se font sous ce verrou : deux demandes sur la même chambre passent l'une après l'autre. */
+    private final Object verrou = new Object();
+
+    ServiceHotelImpl(HotelConfig config, Catalogue catalogue, Partenaires partenaires, Reservations reservations) {
         this.config = config;
         this.catalogue = catalogue;
+        this.partenaires = partenaires;
+        this.reservations = reservations;
     }
 
     @Override
     public void rechercherOffres(RechercherOffresRequete req, StreamObserver<RechercherOffresReponse> out) {
         try {
-            long nuits = nuits(req.hasSejour() ? req.getSejour() : null);
+            var partenaire = partenaire();
+            Periode p = periode(req.hasSejour() ? req.getSejour() : null);
             int personnes = req.getSejour().getNbPersonnes();
             // prix_max absent = pas de plafond ; présent à 0 = plafond à 0
             var plafond = req.hasPrixMax() ? req.getPrixMax().getCentimes() : Long.MAX_VALUE;
             var rep = RechercherOffresReponse.newBuilder().setHotel(hotel());
             catalogue.toutes().stream()
-                    .filter(c -> c.nbLits() >= personnes && c.prixNuitCentimes() * nuits <= plafond)
-                    .forEach(c -> rep.addOffres(offre(c, nuits)));
+                    .filter(c -> c.nbLits() >= personnes)
+                    .filter(c -> partenaire.prix(c.prixNuitCentimes()) * p.nuits() <= plafond)
+                    .filter(c -> !reservations.chambrePrise(c.id(), p.arrivee(), p.depart()))
+                    .forEach(c -> rep.addOffres(offre(c, p.nuits(), partenaire)));
             out.onNext(rep.build());
             out.onCompleted();
         } catch (StatusRuntimeException e) {
@@ -43,10 +55,12 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
     @Override
     public void consulterOffre(ConsulterOffreRequete req, StreamObserver<ConsulterOffreReponse> out) {
         try {
-            long nuits = nuits(req.hasSejour() ? req.getSejour() : null);
+            var partenaire = partenaire();
+            Periode p = periode(req.hasSejour() ? req.getSejour() : null);
             var chambre = catalogue.parId(req.getOffreId())
                     .orElseThrow(() -> Status.NOT_FOUND.withDescription("offre inconnue : " + req.getOffreId()).asRuntimeException());
-            out.onNext(ConsulterOffreReponse.newBuilder().setHotel(hotel()).setOffre(offre(chambre, nuits)).build());
+            out.onNext(ConsulterOffreReponse.newBuilder().setHotel(hotel())
+                    .setOffre(offre(chambre, p.nuits(), partenaire)).build());
             out.onCompleted();
         } catch (StatusRuntimeException e) {
             out.onError(e);
@@ -72,6 +86,83 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
         }
     }
 
+    // -----------------------------------------------------------------------------------------------------
+    // A3.2 : réserver, et rejouer sans doublon
+    // -----------------------------------------------------------------------------------------------------
+
+    @Override
+    public void reserver(ReserverRequete req, StreamObserver<ReserverReponse> out) {
+        try {
+            String agence = IdentiteAgence.AGENCE.get();
+            var partenaire = partenaire();
+            if (!partenaire.peutReserver()) {
+                throw Status.PERMISSION_DENIED
+                        .withDescription("l'agence " + agence + " n'est pas autorisée à réserver").asRuntimeException();
+            }
+
+            // 1. Demande bien formée ? (indépendant de l'état de l'hôtel)
+            String cle = req.getCleIdempotence().strip();
+            String nom = req.getClient().getNom().strip();
+            String prenom = req.getClient().getPrenom().strip();
+            if (cle.isEmpty()) {
+                throw invalide("cle_idempotence obligatoire");
+            }
+            if (!req.hasClient() || nom.isEmpty() || prenom.isEmpty()) {
+                throw invalide("client : nom et prénom obligatoires");
+            }
+            Periode p = periode(req.hasSejour() ? req.getSejour() : null);
+            int personnes = req.getSejour().getNbPersonnes();
+
+            ReserverReponse reponse;
+            synchronized (verrou) {
+                // 2. La clé d'abord : un rejeu ne doit pas buter sur la chambre… qu'il a lui-même prise.
+                var dejaFaite = reservations.parCle(agence, cle);
+                if (dejaFaite.isPresent()) {
+                    var r = dejaFaite.get();
+                    if (!r.memeDemande(req.getOffreId(), p.arrivee(), p.depart(), personnes, nom, prenom)) {
+                        throw Status.ALREADY_EXISTS
+                                .withDescription("clé déjà employée pour une autre demande : en tirer une nouvelle")
+                                .asRuntimeException();
+                    }
+                    reponse = ReserverReponse.newBuilder().setReservation(versContrat(r)).setDejaTraitee(true).build();
+                } else {
+                    // 3. Nouvelle demande : l'offre existe ? la chambre convient ? elle est libre ?
+                    var chambre = catalogue.parId(req.getOffreId())
+                            .orElseThrow(() -> Status.NOT_FOUND
+                                    .withDescription("offre inconnue : " + req.getOffreId()).asRuntimeException());
+                    if (personnes > chambre.nbLits()) {
+                        throw invalide("nombre de personnes impossible : " + chambre.nbLits() + " lits au plus");
+                    }
+                    if (reservations.chambrePrise(chambre.id(), p.arrivee(), p.depart())) {
+                        throw Status.FAILED_PRECONDITION
+                                .withDescription("chambre déjà réservée pour au moins une de ces nuits").asRuntimeException();
+                    }
+                    // 4. Créer, avec la clé, dans la même ligne de la base.
+                    var r = reservations.enregistrer(new Reservation(nouvelleReference(), agence, cle, chambre.id(),
+                            p.arrivee(), p.depart(), personnes, nom, prenom,
+                            partenaire.prix(chambre.prixNuitCentimes()) * p.nuits()));
+                    reponse = ReserverReponse.newBuilder().setReservation(versContrat(r)).setDejaTraitee(false).build();
+                }
+            }
+            out.onNext(reponse);
+            out.onCompleted();
+        } catch (StatusRuntimeException e) {
+            out.onError(e);
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------------------
+
+    /** Le partenaire de l'appel en cours ; l'intercepteur IdentiteAgence a déjà vérifié qu'il existe. */
+    private Partenaires.Partenaire partenaire() {
+        String agence = IdentiteAgence.AGENCE.get();
+        var partenaire = agence == null ? null : partenaires.agences().get(agence);
+        if (partenaire == null) {
+            throw Status.UNAUTHENTICATED.withDescription("agence non identifiée").asRuntimeException();
+        }
+        return partenaire;
+    }
+
     private Hotel hotel() {
         return Hotel.newBuilder().setNom(config.nom()).setCategorie(config.categorie())
                 .setAdresse(Adresse.newBuilder().setPays(config.pays()).setVille(config.ville())
@@ -79,13 +170,39 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
                 .build();
     }
 
-    private Offre offre(Chambre c, long nuits) {
+    /** L'offre au prix PARTENAIRE de l'agence qui appelle ; le prix de base n'en sort jamais. */
+    private Offre offre(Chambre c, long nuits, Partenaires.Partenaire partenaire) {
         return Offre.newBuilder().setId(c.id()).setTypeChambre(c.type()).setNbLits(c.nbLits())
-                .setPrixSejour(Montant.newBuilder().setCentimes(c.prixNuitCentimes() * nuits).setDevise("EUR"))
+                .setPrixSejour(euros(partenaire.prix(c.prixNuitCentimes()) * nuits))
                 .setAUnePhoto(!c.photo().isBlank()).build();
     }
 
-    private static long nuits(Sejour s) {
+    private fr.umontpellier.hai704i.contrats.hotel.v1.Reservation versContrat(Reservation r) {
+        return fr.umontpellier.hai704i.contrats.hotel.v1.Reservation.newBuilder()
+                .setReference(r.reference())
+                .setOffreId(r.offreId())
+                .setSejour(Sejour.newBuilder().setArrivee(date(r.arrivee())).setDepart(date(r.depart()))
+                        .setNbPersonnes(r.nbPersonnes()))
+                .setClient(Personne.newBuilder().setNom(r.nom()).setPrenom(r.prenom()))
+                .setPrix(euros(r.prixCentimes()))
+                .build();
+    }
+
+    private static Montant euros(long centimes) {
+        return Montant.newBuilder().setCentimes(centimes).setDevise("EUR").build();
+    }
+
+    private static Date date(LocalDate d) {
+        return Date.newBuilder().setAnnee(d.getYear()).setMois(d.getMonthValue()).setJour(d.getDayOfMonth()).build();
+    }
+
+    private static String nouvelleReference() {
+        return "R-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+    }
+
+    private record Periode(LocalDate arrivee, LocalDate depart, long nuits) {}
+
+    private static Periode periode(Sejour s) {
         if (s == null || !s.hasArrivee() || !s.hasDepart() || s.getNbPersonnes() <= 0) {
             throw invalide("séjour incomplet : arrivée, départ et nb_personnes > 0 requis");
         }
@@ -95,7 +212,7 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
             if (!d.isAfter(a)) {
                 throw invalide("le départ doit suivre l'arrivée");
             }
-            return ChronoUnit.DAYS.between(a, d);
+            return new Periode(a, d, ChronoUnit.DAYS.between(a, d));
         } catch (DateTimeException e) {
             throw invalide("date impossible");
         }
@@ -104,5 +221,4 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
     private static StatusRuntimeException invalide(String msg) {
         return Status.INVALID_ARGUMENT.withDescription(msg).asRuntimeException();
     }
-
 }
