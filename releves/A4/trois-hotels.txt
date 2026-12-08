@@ -1,0 +1,6 @@
+Hotel Peyrou : 3 offre(s)
+  n° 1  Chambre double, 2 lits : 160,20 EUR
+  n° 2  Chambre familiale, 4 lits : 261,00 EUR
+  n° 4  Suite, 3 lits : 378,00 EUR
+Hotel Antigone : PANNE — n'a pas répondu à temps [DEADLINE_EXCEEDED : CallOptions deadline exceeded after 1.994213186s. Name resolution delay 0.000146687 seconds. [closed=[], open=[[connecting_and_lb_delay=165134895ns, remote_addr=localhost/127.0.0.1:9092]]]]
+Hotel Comedie : PANNE — injoignable ou indisponible [UNAVAILABLE : io exception]
