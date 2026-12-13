@@ -1,6 +1,7 @@
 package fr.umontpellier.hai704i.agence;
 
 import fr.umontpellier.hai704i.agence.grpc.HotelGrpc;
+import fr.umontpellier.hai704i.agence.grpc.ServiceAgenceImpl;
 import fr.umontpellier.hai704i.agence.metier.Agence;
 import fr.umontpellier.hai704i.agence.metier.Recherche;
 import fr.umontpellier.hai704i.agence.metier.ReponseHotel;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.annotation.Bean;
 
@@ -18,18 +20,24 @@ import org.springframework.context.annotation.Bean;
 @ConfigurationPropertiesScan
 public class Application {
     public static void main(String[] args) {
-        SpringApplication.run(Application.class, args).close();
+        SpringApplication.run(Application.class, args);
     }
 
     @Bean
     Hotels hotels(AgenceConfig config) {
         return new Hotels(config.hotels().stream()
-                .map(h -> new HotelGrpc(h.nom(), ManagedChannelBuilder.forAddress(h.hote(), h.port()).usePlaintext().build(),
+                .map(h -> new HotelGrpc(h.id(), h.nom(), ManagedChannelBuilder.forAddress(h.hote(), h.port()).usePlaintext().build(),
                         config.id(), config.secret(), config.delai()))
                 .toList());
     }
 
     @Bean
+    ServiceAgenceImpl serviceAgence(Hotels hotels) {
+        return new ServiceAgenceImpl(hotels.liste());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "agence.demo", havingValue = "true")
     CommandLineRunner recherche(Hotels hotels,
                                 @Value("${arrivee:2027-04-10}") String arrivee,
                                 @Value("${depart:2027-04-12}") String depart,

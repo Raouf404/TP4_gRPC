@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+package hai704i.agence.v1;
+
+option java_package = "fr.umontpellier.hai704i.contrats.agence.v1";
+option java_multiple_files = true;
+
+import "hotel/v1/hotel.proto";
+
+service ServiceAgence {
+  rpc RechercherOffres (RechercherOffresRequete) returns (stream EvenementRecherche);
+  rpc ConsulterOffre (ConsulterOffreRequete) returns (ConsulterOffreReponse);
+  rpc ObtenirPhoto (ObtenirPhotoRequete) returns (ObtenirPhotoReponse);
+  rpc Reserver (ReserverRequete) returns (ReserverReponse);
+}
+
+message RechercherOffresRequete {
+  hai704i.hotel.v1.Sejour sejour = 1;
+}
+
+message EvenementRecherche {
+  oneof evenement {
+    OffreAgence offre = 1;
+    EchecHotel echec = 2;
+  }
+}
+
+message OffreAgence {
+  string id = 1;
+  string hotel = 2;
+  string type_chambre = 3;
+  int32 nb_lits = 4;
+  hai704i.hotel.v1.Montant prix_sejour = 5;
+  bool a_une_photo = 6;
+}
+
+message EchecHotel {
+  string hotel = 1;
+  bool panne = 2;
+  string raison = 3;
+}
+
+message ConsulterOffreRequete {
+  string offre_id = 1;
+  hai704i.hotel.v1.Sejour sejour = 2;
+}
+
+message ConsulterOffreReponse {
+  hai704i.hotel.v1.Hotel hotel = 1;
+  OffreAgence offre = 2;
+}
+
+message ObtenirPhotoRequete {
+  string offre_id = 1;
+}
+
+message ObtenirPhotoReponse {
+  hai704i.hotel.v1.Photo photo = 1;
+}
+
+message ReserverRequete {
+  string cle_idempotence = 1;
+  string offre_id = 2;
+  hai704i.hotel.v1.Sejour sejour = 3;
+  hai704i.hotel.v1.Personne client = 4;
+}
+
+message ReserverReponse {
+  string hotel = 1;
+  hai704i.hotel.v1.Reservation reservation = 2;
+  bool deja_traitee = 3;
+}
