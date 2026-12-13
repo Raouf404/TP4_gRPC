@@ -1,0 +1,21 @@
+
+1. Chercher des offres
+2. Consulter une offre
+3. Enregistrer la photo d'une offre
+4. Réserver une offre
+0. Quitter
+Choix : Arrivée (AAAA-MM-JJ) : Impossible : date attendue au format AAAA-MM-JJ
+
+1. Chercher des offres
+2. Consulter une offre
+3. Enregistrer la photo d'une offre
+4. Réserver une offre
+0. Quitter
+Choix : Choix inconnu.
+
+1. Chercher des offres
+2. Consulter une offre
+3. Enregistrer la photo d'une offre
+4. Réserver une offre
+0. Quitter
+Choix : 
