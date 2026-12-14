@@ -5,4 +5,4 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("hotel")
 public record HotelConfig(String nom, int categorie, String pays, String ville, String rue, String numero,
-                          Path offres, Path photos) {}
+                          Path offres, Path photos, boolean annulationGratuite) {}

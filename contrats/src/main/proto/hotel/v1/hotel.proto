@@ -129,6 +129,9 @@ message Offre {
   int32 nb_lits = 3;
   Montant prix_sejour = 4;    // tarif partenaire × nombre de nuits
   bool a_une_photo = 5;       // pour savoir s'il vaut la peine d'appeler ObtenirPhoto
+  // A7 : ajouté après coup, numéro neuf (jamais réutilisé). Un ancien client ne le connaît pas et l'ignore ;
+  // un ancien hôtel ne l'envoie pas et le client lit false (valeur par défaut = « pas d'annulation gratuite »).
+  bool annulation_gratuite = 6;
 }
 
 // Une image en binaire : bytes, pas de base64 (un tiers plus lourd, et un décodage inutile).

@@ -1,0 +1,41 @@
+00000000: 0a01 3112 0e43 6861 6d62 7265 2064 6f75  ..1..Chambre dou
+00000010: 626c 6518 0222 0908 debb 0112 0345 5552  ble..".......EUR
+00000020: 2801 3001                                (.0.
+
+## lecteur ancien.proto
+id: "1"
+type_chambre: "Chambre double"
+nb_lits: 2
+prix_sejour {
+  centimes: 24030
+  devise: "EUR"
+}
+a_une_photo: true
+6: 1
+
+## lecteur renumerote.proto
+id: "1"
+type_chambre: "Chambre double"
+nb_lits: 2
+prix_sejour {
+  centimes: 24030
+  devise: "EUR"
+}
+a_une_photo: true
+6: 1
+
+## lecteur retype.proto
+id: "1"
+type_chambre: "Chambre double"
+nb_lits: 2
+prix_sejour {
+  centimes: 24030
+  devise: "EUR"
+}
+a_une_photo: true
+6: 1
+
+## nb_lits: int32 -> sint32
+nb_lits: 1
+## prix_sejour: message -> string
+prix_sejour: "\010\336\273\001\022\003EUR"

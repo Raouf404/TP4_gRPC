@@ -49,7 +49,7 @@ class ServiceHotelImplTest {
 
     @BeforeAll
     static void demarrer() throws Exception {
-        var config = new HotelConfig("Test", 4, "France", "Montpellier", "Rue", "1", DONNEES.resolve("peyrou.csv"), DONNEES.resolve("photos"));
+        var config = new HotelConfig("Test", 4, "France", "Montpellier", "Rue", "1", DONNEES.resolve("peyrou.csv"), DONNEES.resolve("photos"), true);
         var partenaires = new Partenaires(Map.of(
                 "agence1", new Partenaires.Partenaire("s1", 100, true),
                 "agence2", new Partenaires.Partenaire("s2", 90, true),
@@ -105,6 +105,7 @@ class ServiceHotelImplTest {
         assertEquals("Test", rep.getHotel().getNom());
         assertEquals(3, rep.getOffresCount());
         assertEquals(17800, rep.getOffres(0).getPrixSejour().getCentimes());
+        assertTrue(rep.getOffres(0).getAnnulationGratuite());
     }
 
     @Test

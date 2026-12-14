@@ -1,17 +1,35 @@
-
 1. Chercher des offres
 2. Consulter une offre
 3. Enregistrer la photo d'une offre
 4. Réserver une offre
 0. Quitter
-Choix : Arrivée (AAAA-MM-JJ) : Impossible : date attendue au format AAAA-MM-JJ
+Choix : Arrivée (AAAA-MM-JJ) : Départ (AAAA-MM-JJ) : Nombre de personnes : 
+Au fil des réponses :
+  [  300 ms] PANNE Hotel Comedie (via agence1) : injoignable ou indisponible (UNAVAILABLE : io exception)
+  [  300 ms] PANNE Hotel Comedie (via agence2) : injoignable ou indisponible (UNAVAILABLE : io exception)
+  [  718 ms] agence1  peyrou:1     Chambre double       240,30 €
+  [  719 ms] agence2  peyrou:1     Chambre double       253,65 €
+  [  720 ms] agence1  peyrou:2     Chambre familiale    391,50 €
+  [  720 ms] agence2  peyrou:2     Chambre familiale    413,25 €
+  [  720 ms] agence1  peyrou:4     Suite                567,00 €
+  [  721 ms] agence2  peyrou:4     Suite                598,50 €
+  [  721 ms] agence1  antigone:1   Chambre double       267,30 €
+  [  721 ms] agence2  antigone:1   Chambre double       282,15 €
+  [  722 ms] agence1  antigone:3   Chambre familiale    432,00 €
+  [  722 ms] agence2  antigone:3   Chambre familiale    456,00 €
 
-1. Chercher des offres
-2. Consulter une offre
-3. Enregistrer la photo d'une offre
-4. Réserver une offre
-0. Quitter
-Choix : Choix inconnu.
+Classement par prix :
+   1. 240,30 €    agence1  Hotel Peyrou     Chambre double       2 lit(s), photo
+   2. 253,65 €    agence2  Hotel Peyrou     Chambre double       2 lit(s), photo
+   3. 267,30 €    agence1  Hotel Antigone   Chambre double       2 lit(s), photo
+   4. 282,15 €    agence2  Hotel Antigone   Chambre double       2 lit(s), photo
+   5. 391,50 €    agence1  Hotel Peyrou     Chambre familiale    4 lit(s), photo
+   6. 413,25 €    agence2  Hotel Peyrou     Chambre familiale    4 lit(s), photo
+   7. 432,00 €    agence1  Hotel Antigone   Chambre familiale    4 lit(s), photo
+   8. 456,00 €    agence2  Hotel Antigone   Chambre familiale    4 lit(s), photo
+   9. 567,00 €    agence1  Hotel Peyrou     Suite                3 lit(s)
+  10. 598,50 €    agence2  Hotel Peyrou     Suite                3 lit(s)
+Sans réponse : 2 (voir ci-dessus)
 
 1. Chercher des offres
 2. Consulter une offre

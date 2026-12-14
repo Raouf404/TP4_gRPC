@@ -174,7 +174,7 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
     private Offre offre(Chambre c, long nuits, Partenaires.Partenaire partenaire) {
         return Offre.newBuilder().setId(c.id()).setTypeChambre(c.type()).setNbLits(c.nbLits())
                 .setPrixSejour(euros(partenaire.prix(c.prixNuitCentimes()) * nuits))
-                .setAUnePhoto(!c.photo().isBlank()).build();
+                .setAUnePhoto(!c.photo().isBlank()).setAnnulationGratuite(config.annulationGratuite()).build();
     }
 
     private fr.umontpellier.hai704i.contrats.hotel.v1.Reservation versContrat(Reservation r) {
