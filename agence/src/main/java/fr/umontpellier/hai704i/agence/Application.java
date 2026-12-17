@@ -5,7 +5,13 @@ import fr.umontpellier.hai704i.agence.grpc.ServiceAgenceImpl;
 import fr.umontpellier.hai704i.agence.metier.Agence;
 import fr.umontpellier.hai704i.agence.metier.Recherche;
 import fr.umontpellier.hai704i.agence.metier.ReponseHotel;
-import io.grpc.ManagedChannelBuilder;
+import io.grpc.Grpc;
+import io.grpc.InsecureChannelCredentials;
+import io.grpc.ManagedChannel;
+import io.grpc.TlsChannelCredentials;
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,9 +32,20 @@ public class Application {
     @Bean
     Hotels hotels(AgenceConfig config) {
         return new Hotels(config.hotels().stream()
-                .map(h -> new HotelGrpc(h.id(), h.nom(), ManagedChannelBuilder.forAddress(h.hote(), h.port()).usePlaintext().build(),
+                .map(h -> new HotelGrpc(h.id(), h.nom(), canal(h),
                         config.id(), config.secret(), config.delai()))
                 .toList());
+    }
+
+    private static ManagedChannel canal(AgenceConfig.Adresse h) {
+        try {
+            var creds = h.certificat() == null || h.certificat().isBlank()
+                    ? InsecureChannelCredentials.create()
+                    : TlsChannelCredentials.newBuilder().trustManager(new File(h.certificat())).build();
+            return Grpc.newChannelBuilderForAddress(h.hote(), h.port(), creds).build();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Bean

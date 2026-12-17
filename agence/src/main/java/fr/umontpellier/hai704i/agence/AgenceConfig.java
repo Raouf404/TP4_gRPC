@@ -6,5 +6,5 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("agence")
 public record AgenceConfig(String id, String secret, Duration delai, List<Adresse> hotels) {
-    public record Adresse(String id, String nom, String hote, int port) {}
+    public record Adresse(String id, String nom, String hote, int port, String certificat) {}
 }

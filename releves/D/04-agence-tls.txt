@@ -1,0 +1,15 @@
+# D1 — l'agence appelle l'hôtel Peyrou, lancé avec --spring.profiles.active=peyrou,tls (port 9091)
+# java -jar agence/target/agence-1.0.0.jar --agence.demo=true  (+ l'option de chaque cas)
+# Seules les lignes de Peyrou sont gardées. Séjour du 2027-04-10 au 2027-04-12, 2 personnes.
+
+## 1. --CERT_PEYROU=certs/hotel-cert.pem : TLS, certificat de confiance
+Hotel Peyrou : 3 offre(s)
+  n° 1  Chambre double, 2 lits : 160,20 EUR
+  n° 2  Chambre familiale, 4 lits : 261,00 EUR
+  n° 4  Suite, 3 lits : 378,00 EUR
+
+## 2. sans option : canal en clair
+Hotel Peyrou : PANNE — injoignable ou indisponible [UNAVAILABLE : io exception]
+
+## 3. --CERT_PEYROU=autre-cert.pem : certificat d'un autre couple de clés (détail multiligne coupé)
+Hotel Peyrou : PANNE — injoignable ou indisponible [UNAVAILABLE : io exception]
