@@ -9,16 +9,20 @@ import io.grpc.ServerInterceptor;
 import io.grpc.Status;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.grpc.server.GlobalServerInterceptor;
 import org.springframework.stereotype.Component;
 
 /**
  * Le « vigile » de l'hôtel (A3.1.1) : lit agence-id et agence-secret dans les métadonnées de chaque appel,
  * avant qu'il n'atteigne le service. Inconnue ou secret faux : UNAUTHENTICATED, le service n'est jamais appelé.
- * Reconnue : son identifiant est rangé dans le Context gRPC de l'appel, où le service le lit.
+ * Reconnue : son identifiant et son contrat de partenaire sont rangés dans le Context gRPC de l'appel, où le
+ * service les lit sans rien revérifier (C1).
  */
 @Component
 @GlobalServerInterceptor
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 class IdentiteAgence implements ServerInterceptor {
 
     static final Metadata.Key<String> AGENCE_ID = Metadata.Key.of("agence-id", Metadata.ASCII_STRING_MARSHALLER);
@@ -26,6 +30,7 @@ class IdentiteAgence implements ServerInterceptor {
 
     /** L'agence authentifiée de l'appel en cours. */
     static final Context.Key<String> AGENCE = Context.key("agence");
+    static final Context.Key<Partenaires.Partenaire> PARTENAIRE = Context.key("partenaire");
 
     private final Partenaires partenaires;
 
@@ -51,7 +56,7 @@ class IdentiteAgence implements ServerInterceptor {
                     "métadonnées agence-id et agence-secret absentes ou invalides"), new Metadata());
             return new ServerCall.Listener<>() {};
         }
-        return Contexts.interceptCall(Context.current().withValue(AGENCE, id), appel, entetes, suite);
+        return Contexts.interceptCall(Context.current().withValues(AGENCE, id, PARTENAIRE, partenaire), appel, entetes, suite);
     }
 
     /** Comparaison en temps constant : la durée ne révèle pas combien de caractères sont justes. */

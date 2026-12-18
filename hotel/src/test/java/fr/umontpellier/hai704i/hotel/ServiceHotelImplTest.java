@@ -54,7 +54,7 @@ class ServiceHotelImplTest {
                 "agence1", new Partenaires.Partenaire("s1", 100, true),
                 "agence2", new Partenaires.Partenaire("s2", 90, true),
                 "lecture", new Partenaires.Partenaire("s3", 100, false)));
-        var service = new ServiceHotelImpl(config, new Catalogue(config), partenaires, RESERVATIONS);
+        var service = new ServiceHotelImpl(config, new Catalogue(config), RESERVATIONS);
         serveur = InProcessServerBuilder.forName("t").directExecutor()
                 .addService(ServerInterceptors.intercept(service, new IdentiteAgence(partenaires))).build().start();
         canal = InProcessChannelBuilder.forName("t").directExecutor().build();

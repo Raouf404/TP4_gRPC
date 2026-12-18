@@ -1,0 +1,40 @@
+# C1 : relevé des journaux (hôtels :19091/:19092, agence :19191, comparateur ; ports d'essai)
+
+## 1. Recherche, deadlines normales (comparateur 8 s, agence -> hôtel 2 s)
+--- comparateur
+[2a11319e-d0ca-44fa-acb4-c4d986645d79] comparateur appelle agence1 : RechercherOffres, deadline : 7.969105326s from now
+[2a11319e-d0ca-44fa-acb4-c4d986645d79] comparateur : RechercherOffres de agence1 terminé : OK
+--- agence
+[2a11319e-d0ca-44fa-acb4-c4d986645d79] agence reçoit RechercherOffres, deadline : dans 7810 ms
+[2a11319e-d0ca-44fa-acb4-c4d986645d79] agence termine RechercherOffres : OK
+--- hôtel Peyrou
+[2a11319e-d0ca-44fa-acb4-c4d986645d79] hôtel reçoit RechercherOffres, deadline : dans 1929 ms
+[2a11319e-d0ca-44fa-acb4-c4d986645d79] hôtel termine RechercherOffres : OK
+--- hôtel Antigone
+[2a11319e-d0ca-44fa-acb4-c4d986645d79] hôtel reçoit RechercherOffres, deadline : dans 1932 ms
+[2a11319e-d0ca-44fa-acb4-c4d986645d79] hôtel termine RechercherOffres : OK
+
+## 2. Réservation
+--- comparateur
+[daa8d5aa-bbab-478d-9352-f7904311a6bc] comparateur appelle agence1 : Reserver, deadline : 7.993428055s from now
+[daa8d5aa-bbab-478d-9352-f7904311a6bc] comparateur : Reserver de agence1 terminé : OK
+--- agence
+[daa8d5aa-bbab-478d-9352-f7904311a6bc] agence reçoit Reserver, deadline : dans 7992 ms
+[daa8d5aa-bbab-478d-9352-f7904311a6bc] agence termine Reserver : OK
+--- hôtel Peyrou
+[daa8d5aa-bbab-478d-9352-f7904311a6bc] hôtel reçoit Reserver, deadline : dans 1998 ms
+[daa8d5aa-bbab-478d-9352-f7904311a6bc] hôtel termine Reserver : OK
+
+## 3. comparateur.delai=1s, Antigone lent (hotel.latence=5s)
+--- comparateur
+[4a9088c9-50f0-4977-8acf-c9a2de536f11] comparateur appelle agence1 : RechercherOffres, deadline : 0.973925457s from now
+[4a9088c9-50f0-4977-8acf-c9a2de536f11] comparateur : RechercherOffres de agence1 terminé : DEADLINE_EXCEEDED
+--- agence
+[4a9088c9-50f0-4977-8acf-c9a2de536f11] agence reçoit RechercherOffres, deadline : dans 844 ms
+[4a9088c9-50f0-4977-8acf-c9a2de536f11] agence : RechercherOffres annulé (deadline expirée ou abandon de l'appelant)
+--- hôtel Peyrou
+[4a9088c9-50f0-4977-8acf-c9a2de536f11] hôtel reçoit RechercherOffres, deadline : dans 843 ms
+[4a9088c9-50f0-4977-8acf-c9a2de536f11] hôtel termine RechercherOffres : OK
+--- hôtel Antigone
+[4a9088c9-50f0-4977-8acf-c9a2de536f11] hôtel reçoit RechercherOffres, deadline : dans 785 ms
+[4a9088c9-50f0-4977-8acf-c9a2de536f11] hôtel : RechercherOffres annulé (deadline expirée ou abandon de l'appelant)

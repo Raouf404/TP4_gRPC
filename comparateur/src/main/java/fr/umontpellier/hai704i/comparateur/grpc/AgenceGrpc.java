@@ -10,7 +10,15 @@ import fr.umontpellier.hai704i.contrats.agence.v1.ServiceAgenceGrpc;
 import fr.umontpellier.hai704i.contrats.hotel.v1.Date;
 import fr.umontpellier.hai704i.contrats.hotel.v1.Personne;
 import fr.umontpellier.hai704i.contrats.hotel.v1.Sejour;
+import io.grpc.CallOptions;
+import io.grpc.Channel;
+import io.grpc.ClientCall;
+import io.grpc.ClientInterceptor;
+import io.grpc.ForwardingClientCall.SimpleForwardingClientCall;
+import io.grpc.ForwardingClientCallListener.SimpleForwardingClientCallListener;
 import io.grpc.ManagedChannel;
+import io.grpc.Metadata;
+import io.grpc.MethodDescriptor;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
@@ -19,8 +27,12 @@ import java.time.LocalDate;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class AgenceGrpc implements Agence, AutoCloseable {
+    private static final Logger JOURNAL = LoggerFactory.getLogger(AgenceGrpc.class);
+
     private final String nom;
     private final ManagedChannel canal;
     private final ServiceAgenceGrpc.ServiceAgenceStub stub;
@@ -30,9 +42,40 @@ public class AgenceGrpc implements Agence, AutoCloseable {
     public AgenceGrpc(String nom, ManagedChannel canal, Duration delai) {
         this.nom = nom;
         this.canal = canal;
-        this.stub = ServiceAgenceGrpc.newStub(canal);
-        this.stubBloquant = ServiceAgenceGrpc.newBlockingStub(canal);
+        var correlation = correlation(nom);
+        this.stub = ServiceAgenceGrpc.newStub(canal).withInterceptors(correlation);
+        this.stubBloquant = ServiceAgenceGrpc.newBlockingStub(canal).withInterceptors(correlation);
         this.delai = delai;
+    }
+
+    /** C1 : joint l'identifiant de corrélation à chaque appel, et journalise le départ et l'issue. */
+    private static ClientInterceptor correlation(String agence) {
+        return new ClientInterceptor() {
+            @Override
+            public <Q, R> ClientCall<Q, R> interceptCall(MethodDescriptor<Q, R> methode, CallOptions options,
+                                                           Channel suite) {
+                String id = Correlation.courante();
+                String nom = methode.getBareMethodName();
+                return new SimpleForwardingClientCall<>(suite.newCall(methode, options)) {
+                    @Override
+                    public void start(Listener<R> reponse, Metadata entetes) {
+                        if (id != null) {
+                            entetes.put(Metadata.Key.of("correlation-id", Metadata.ASCII_STRING_MARSHALLER), id);
+                        }
+                        JOURNAL.info("[{}] comparateur appelle {} : {}, deadline : {}", id, agence, nom,
+                                options.getDeadline());
+                        super.start(new SimpleForwardingClientCallListener<>(reponse) {
+                            @Override
+                            public void onClose(Status statut, Metadata fin) {
+                                JOURNAL.info("[{}] comparateur : {} de {} terminé : {}", id, nom, agence,
+                                        statut.getCode());
+                                super.onClose(statut, fin);
+                            }
+                        }, entetes);
+                    }
+                };
+            }
+        };
     }
 
     @Override

@@ -2,6 +2,7 @@ package fr.umontpellier.hai704i.agence;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import fr.umontpellier.hai704i.agence.grpc.Correlation;
 import fr.umontpellier.hai704i.agence.grpc.HotelGrpc;
 import fr.umontpellier.hai704i.agence.grpc.ServiceAgenceImpl;
 import fr.umontpellier.hai704i.agence.metier.IdentifiantOffre;
@@ -16,10 +17,16 @@ import fr.umontpellier.hai704i.contrats.hotel.v1.Sejour;
 import fr.umontpellier.hai704i.contrats.hotel.v1.ServiceHotelGrpc;
 import io.grpc.Context;
 import io.grpc.ManagedChannel;
+import io.grpc.Metadata;
+import io.grpc.ServerCall;
+import io.grpc.ServerCallHandler;
+import io.grpc.ServerInterceptor;
+import io.grpc.ServerInterceptors;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
+import io.grpc.stub.MetadataUtils;
 import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
 import java.time.Duration;
@@ -30,6 +37,8 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class ServiceAgenceTest {
@@ -105,6 +114,40 @@ class ServiceAgenceTest {
 
     static RechercherOffresRequete recherche() {
         return RechercherOffresRequete.newBuilder().setSejour(SEJOUR).build();
+    }
+
+    @Test
+    void correlationEtDeadlinePropageesJusquALHotel() throws Exception {
+        var id = new AtomicReference<String>();
+        var resteMs = new AtomicLong();
+        var temoin = new ServerInterceptor() {
+            @Override
+            public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> appel, Metadata entetes,
+                                                                 ServerCallHandler<Q, R> suite) {
+                id.set(entetes.get(Metadata.Key.of("correlation-id", Metadata.ASCII_STRING_MARSHALLER)));
+                resteMs.set(Context.current().getDeadline().timeRemaining(TimeUnit.MILLISECONDS));
+                return suite.startCall(appel, entetes);
+            }
+        };
+        String nomHotel = "hotel-" + UUID.randomUUID();
+        InProcessServerBuilder.forName(nomHotel)
+                .addService(ServerInterceptors.intercept(new FauxHotel(0, null, true), temoin)).build().start();
+        var hotel = new HotelGrpc("peyrou", "Hotel Peyrou", InProcessChannelBuilder.forName(nomHotel).build(),
+                "a", "s", Duration.ofSeconds(2));
+        String nom = "agence-" + UUID.randomUUID();
+        InProcessServerBuilder.forName(nom).addService(ServerInterceptors.intercept(
+                new ServiceAgenceImpl(List.of(hotel)), new Correlation())).build().start();
+
+        var entetes = new Metadata();
+        entetes.put(Metadata.Key.of("correlation-id", Metadata.ASCII_STRING_MARSHALLER), "essai-42");
+        ServiceAgenceGrpc.newBlockingStub(InProcessChannelBuilder.forName(nom).build())
+                .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(entetes))
+                .withDeadlineAfter(1, TimeUnit.SECONDS)
+                .rechercherOffres(recherche()).forEachRemaining(e -> {});
+
+        assertEquals("essai-42", id.get());
+        // l'agence accorde 2 s à l'hôtel, mais l'appelant n'en laisse qu'une : la plus proche l'emporte
+        assertTrue(resteMs.get() > 0 && resteMs.get() <= 1000, "reste " + resteMs.get() + " ms");
     }
 
     @Test

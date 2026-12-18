@@ -7,6 +7,11 @@ import fr.umontpellier.hai704i.comparateur.metier.*;
 import fr.umontpellier.hai704i.contrats.agence.v1.*;
 import fr.umontpellier.hai704i.contrats.hotel.v1.Montant;
 import fr.umontpellier.hai704i.contrats.hotel.v1.Reservation;
+import io.grpc.Metadata;
+import io.grpc.ServerCall;
+import io.grpc.ServerCallHandler;
+import io.grpc.ServerInterceptor;
+import io.grpc.ServerInterceptors;
 import io.grpc.Status;
 import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
@@ -96,6 +101,43 @@ class AgenceGrpcTest {
         assertThrows(RefusAgence.class, () -> agence.reserver(inconnue));
         var injoignable = DemandeReservation.nouvelle("peyrou:8", SEJOUR, new Client("Lovelace", "Ada"));
         assertThrows(AgenceIndisponible.class, () -> agence.reserver(injoignable));
+    }
+
+    @Test
+    void uneRechercheUnSeulIdentifiantPourToutesLesAgences() throws Exception {
+        var recus = new ArrayList<String>();
+        var temoin = new ServerInterceptor() {
+            @Override
+            public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> appel, Metadata entetes,
+                                                                 ServerCallHandler<Q, R> suite) {
+                recus.add(entetes.get(Metadata.Key.of("correlation-id", Metadata.ASCII_STRING_MARSHALLER)));
+                return suite.startCall(appel, entetes);
+            }
+        };
+        var agences = new ArrayList<AgenceGrpc>();
+        for (String a : List.of("agence1", "agence2")) {
+            String nom = a + "-" + UUID.randomUUID();
+            InProcessServerBuilder.forName(nom).directExecutor()
+                    .addService(ServerInterceptors.intercept(new FausseAgence(), temoin)).build().start();
+            agences.add(new AgenceGrpc(a, InProcessChannelBuilder.forName(nom).directExecutor().build(),
+                    Duration.ofSeconds(2)));
+        }
+        var rien = new Ecouteur() {
+            public void offre(OffreComparee o) {
+            }
+
+            public void echec(EchecRecherche e) {
+            }
+        };
+        var comparateur = new Comparateur(agences);
+
+        comparateur.rechercher(SEJOUR, rien);
+        comparateur.rechercher(SEJOUR, rien);
+
+        assertEquals(4, recus.size());
+        assertNotNull(recus.get(0));
+        assertEquals(recus.get(0), recus.get(1));
+        assertNotEquals(recus.get(0), recus.get(2));
     }
 
     @Test

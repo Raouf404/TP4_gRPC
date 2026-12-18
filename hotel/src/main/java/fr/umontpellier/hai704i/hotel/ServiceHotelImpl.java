@@ -18,23 +18,21 @@ import org.springframework.stereotype.Service;
 class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
     private final HotelConfig config;
     private final Catalogue catalogue;
-    private final Partenaires partenaires;
     private final Reservations reservations;
 
     /** Vérifier puis enregistrer se font sous ce verrou : deux demandes sur la même chambre passent l'une après l'autre. */
     private final Object verrou = new Object();
 
-    ServiceHotelImpl(HotelConfig config, Catalogue catalogue, Partenaires partenaires, Reservations reservations) {
+    ServiceHotelImpl(HotelConfig config, Catalogue catalogue, Reservations reservations) {
         this.config = config;
         this.catalogue = catalogue;
-        this.partenaires = partenaires;
         this.reservations = reservations;
     }
 
     @Override
     public void rechercherOffres(RechercherOffresRequete req, StreamObserver<RechercherOffresReponse> out) {
         try {
-            var partenaire = partenaire();
+            var partenaire = IdentiteAgence.PARTENAIRE.get();
             Periode p = periode(req.hasSejour() ? req.getSejour() : null);
             int personnes = req.getSejour().getNbPersonnes();
             // prix_max absent = pas de plafond ; présent à 0 = plafond à 0
@@ -55,7 +53,7 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
     @Override
     public void consulterOffre(ConsulterOffreRequete req, StreamObserver<ConsulterOffreReponse> out) {
         try {
-            var partenaire = partenaire();
+            var partenaire = IdentiteAgence.PARTENAIRE.get();
             Periode p = periode(req.hasSejour() ? req.getSejour() : null);
             var chambre = catalogue.parId(req.getOffreId())
                     .orElseThrow(() -> Status.NOT_FOUND.withDescription("offre inconnue : " + req.getOffreId()).asRuntimeException());
@@ -94,7 +92,7 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
     public void reserver(ReserverRequete req, StreamObserver<ReserverReponse> out) {
         try {
             String agence = IdentiteAgence.AGENCE.get();
-            var partenaire = partenaire();
+            var partenaire = IdentiteAgence.PARTENAIRE.get();
             if (!partenaire.peutReserver()) {
                 throw Status.PERMISSION_DENIED
                         .withDescription("l'agence " + agence + " n'est pas autorisée à réserver").asRuntimeException();
@@ -152,16 +150,6 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
     }
 
     // -----------------------------------------------------------------------------------------------------
-
-    /** Le partenaire de l'appel en cours ; l'intercepteur IdentiteAgence a déjà vérifié qu'il existe. */
-    private Partenaires.Partenaire partenaire() {
-        String agence = IdentiteAgence.AGENCE.get();
-        var partenaire = agence == null ? null : partenaires.agences().get(agence);
-        if (partenaire == null) {
-            throw Status.UNAUTHENTICATED.withDescription("agence non identifiée").asRuntimeException();
-        }
-        return partenaire;
-    }
 
     private Hotel hotel() {
         return Hotel.newBuilder().setNom(config.nom()).setCategorie(config.categorie())

@@ -4,7 +4,13 @@ import fr.umontpellier.hai704i.agence.metier.*;
 import fr.umontpellier.hai704i.agence.metier.Offre;
 import fr.umontpellier.hai704i.agence.metier.Echec.Cause;
 import fr.umontpellier.hai704i.contrats.hotel.v1.*;
+import io.grpc.CallOptions;
+import io.grpc.Channel;
+import io.grpc.ClientCall;
+import io.grpc.ClientInterceptor;
+import io.grpc.ForwardingClientCall.SimpleForwardingClientCall;
 import io.grpc.ManagedChannel;
+import io.grpc.MethodDescriptor;
 import io.grpc.Metadata;
 import io.grpc.Status;
 import io.grpc.stub.MetadataUtils;
@@ -23,6 +29,23 @@ public class HotelGrpc implements fr.umontpellier.hai704i.agence.metier.Hotel, A
     private final ServiceHotelGrpc.ServiceHotelBlockingStub stubBloquant;
     private final Duration delai;
 
+    /** C1 : recopie vers l'hôtel l'identifiant de l'appel en cours, lu au moment de l'appel. */
+    private static final ClientInterceptor CORRELATION = new ClientInterceptor() {
+        @Override
+        public <Q, R> ClientCall<Q, R> interceptCall(MethodDescriptor<Q, R> methode, CallOptions options, Channel suite) {
+            String id = Correlation.ID.get();
+            return new SimpleForwardingClientCall<>(suite.newCall(methode, options)) {
+                @Override
+                public void start(Listener<R> reponse, Metadata entetes) {
+                    if (id != null) { // null en mode démonstration, sans appelant
+                        entetes.put(Correlation.ENTETE, id);
+                    }
+                    super.start(reponse, entetes);
+                }
+            };
+        }
+    };
+
     public HotelGrpc(String nom, ManagedChannel canal, String agenceId, String secret, Duration delai) {
         this(nom, nom, canal, agenceId, secret, delai);
     }
@@ -35,8 +58,8 @@ public class HotelGrpc implements fr.umontpellier.hai704i.agence.metier.Hotel, A
         this.id = id;
         this.nom = nom;
         this.canal = canal;
-        this.stub = ServiceHotelGrpc.newStub(canal).withInterceptors(avecEntetes);
-        this.stubBloquant = ServiceHotelGrpc.newBlockingStub(canal).withInterceptors(avecEntetes);
+        this.stub = ServiceHotelGrpc.newStub(canal).withInterceptors(avecEntetes, CORRELATION);
+        this.stubBloquant = ServiceHotelGrpc.newBlockingStub(canal).withInterceptors(avecEntetes, CORRELATION);
         this.delai = delai;
     }
 

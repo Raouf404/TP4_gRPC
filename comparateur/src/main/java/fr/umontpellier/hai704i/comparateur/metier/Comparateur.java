@@ -19,6 +19,7 @@ public class Comparateur {
     }
 
     public Resultat rechercher(Recherche recherche, Ecouteur affichage) {
+        Correlation.nouvelle();
         var offres = Collections.synchronizedList(new ArrayList<OffreComparee>());
         var echecs = Collections.synchronizedList(new ArrayList<EchecRecherche>());
         var collecte = new Ecouteur() {
@@ -57,14 +58,17 @@ public class Comparateur {
     }
 
     public Fiche consulter(OffreComparee offre, Recherche recherche) {
+        Correlation.nouvelle();
         return agence(offre).consulter(offre.id(), recherche);
     }
 
     public Photo photo(OffreComparee offre) {
+        Correlation.nouvelle();
         return agence(offre).photo(offre.id());
     }
 
     public Confirmation reserver(OffreComparee offre, Recherche sejour, Client client) {
+        Correlation.nouvelle(); // le second essai garde le même identifiant
         var demande = DemandeReservation.nouvelle(offre.id(), sejour, client);
         var agence = agence(offre);
         try {
