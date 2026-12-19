@@ -39,3 +39,6 @@ a_une_photo: true
 nb_lits: 1
 ## prix_sejour: message -> string
 prix_sejour: "\010\336\273\001\022\003EUR"
+## prix_sejour: message -> string, avec 160,20 EUR (16020 centimes) au lieu de 240,30
+E1219 16:51:05.467050 2818098 wire_format_lite.cc:578] String field 'hai704i.hotel.v1.Offre.prix_sejour' contains invalid UTF-8 data when parsing a protocol buffer. Use the 'bytes' type if you intend to send raw bytes. 
+Failed to parse input.

@@ -27,6 +27,9 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
 
     private static final String HOTELIER = "hotelier";
 
+    /** Taille des colonnes de la table RESERVATION (255 par défaut en JPA). */
+    private static final int TAILLE_MAX = 255;
+
     private record Fermee(String offreId, LocalDate debut, LocalDate fin) {}
 
     // shortcut: fermetures en mémoire, perdues au redémarrage ; les persister (comme les réservations) si le bonus devait durer.
@@ -117,6 +120,9 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
             }
             if (!req.hasClient() || nom.isEmpty() || prenom.isEmpty()) {
                 throw invalide("client : nom et prénom obligatoires");
+            }
+            if (Math.max(cle.length(), Math.max(nom.length(), prenom.length())) > TAILLE_MAX) {
+                throw invalide("cle_idempotence, nom et prénom : " + TAILLE_MAX + " caractères au plus");
             }
             Periode p = periode(req.hasSejour() ? req.getSejour() : null);
             int personnes = req.getSejour().getNbPersonnes();

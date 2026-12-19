@@ -7,12 +7,14 @@ import io.grpc.*;
 import io.grpc.inprocess.*;
 import io.grpc.stub.MetadataUtils;
 import java.nio.file.Path;
+import java.sql.SQLTransientConnectionException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.*;
+import org.springframework.grpc.server.exception.GrpcExceptionHandlerInterceptor;
 
 class ServiceHotelImplTest {
     static final Path DONNEES = Path.of("../donnees-hotels");
@@ -41,6 +43,12 @@ class ServiceHotelImplTest {
         }
 
         public Reservation enregistrer(Reservation r) {
+            if (r.cleIdempotence().equals("base-arretee")) {
+                throw new IllegalStateException(new SQLTransientConnectionException("base arrêtée"));
+            }
+            if (r.cleIdempotence().equals("bogue")) {
+                throw new IllegalStateException("bogue");
+            }
             liste.add(r);
             return r;
         }
@@ -58,7 +66,9 @@ class ServiceHotelImplTest {
                 "hotelier", new Partenaires.Partenaire("s4", 100, false)));
         var service = new ServiceHotelImpl(config, new Catalogue(config), RESERVATIONS);
         serveur = InProcessServerBuilder.forName("t").directExecutor()
-                .addService(ServerInterceptors.intercept(service, new IdentiteAgence(partenaires))).build().start();
+                .addService(ServerInterceptors.intercept(service,
+                        new GrpcExceptionHandlerInterceptor(new ErreursImprevues()), new IdentiteAgence(partenaires)))
+                .build().start();
         canal = InProcessChannelBuilder.forName("t").directExecutor().build();
         anonyme = ServiceHotelGrpc.newBlockingStub(canal);
         hotel = en("agence1", "s1");
@@ -196,6 +206,21 @@ class ServiceHotelImplTest {
         assertEquals(Status.Code.INVALID_ARGUMENT, code(() -> hotel.reserver(demande("", "1", 1, 2))));
         var tropDeMonde = demande("cle-p", "1", 1, 2).toBuilder().setSejour(sejour(1, 2, 9)).build();
         assertEquals(Status.Code.INVALID_ARGUMENT, code(() -> hotel.reserver(tropDeMonde)));
+    }
+
+    @Test
+    void nomOuCleTropLongs() {
+        var trop = "x".repeat(256);
+        var nomTropLong = demande("cle-l", "1", 1, 2).toBuilder()
+                .setClient(Personne.newBuilder().setNom(trop).setPrenom("Ada")).build();
+        assertEquals(Status.Code.INVALID_ARGUMENT, code(() -> hotel.reserver(nomTropLong)));
+        assertEquals(Status.Code.INVALID_ARGUMENT, code(() -> hotel.reserver(demande(trop, "1", 1, 2))));
+    }
+
+    @Test
+    void exceptionImprevueJamaisUnknown() {
+        assertEquals(Status.Code.UNAVAILABLE, code(() -> hotel.reserver(demande("base-arretee", "1", 8, 9))));
+        assertEquals(Status.Code.INTERNAL, code(() -> hotel.reserver(demande("bogue", "1", 8, 9))));
     }
 
     // ---------------------------------------------------------------- B

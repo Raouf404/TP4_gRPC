@@ -1,21 +1,60 @@
+# ./mvnw -pl comparateur -am test
 [INFO] Scanning for projects...
-[INFO] Loaded 24805 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] Loaded 24965 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] TP4 gRPC : hôtels, agences, comparateur                            [pom]
+[INFO] Contrats gRPC                                                      [jar]
+[INFO] Comparateur                                                        [jar]
+[INFO] 
+[INFO] ------------------< fr.umontpellier.hai704i:tp4-grpc >------------------
+[INFO] Building TP4 gRPC : hôtels, agences, comparateur 1.0.0             [1/3]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] ------------------< fr.umontpellier.hai704i:contrats >------------------
+[INFO] Building Contrats gRPC 1.0.0                                       [2/3]
+[INFO]   from contrats/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- protobuf:5.1.12:generate (default) @ contrats ---
+[INFO] Loaded 24953 auto-discovered prefixes for remote repository google-maven-central-copy (prefixes-google-maven-central-copy.txt)
+[INFO] Loaded 24965 auto-discovered prefixes for remote repository maven-central (prefixes-maven-central.txt)
+[INFO] Registering "/home/raxof/personal/ArchiLog/TP4/TP4_gRPC/contrats/target/generated-sources/protobuf" as a Maven main source root for compiler plugins
+[INFO] Found 2 proto source files and 0 descriptor files to compile, but all are up-to-date so none will be built this time
+[INFO] NOTHING TO DO: There is nothing to do. If this is unexpected, review the above logs for more details.
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ contrats ---
+[INFO] skip non existing resourceDirectory /home/raxof/personal/ArchiLog/TP4/TP4_gRPC/contrats/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ contrats ---
+[INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 62 source files with javac [debug release 17] to target/classes
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ contrats ---
+[INFO] skip non existing resourceDirectory /home/raxof/personal/ArchiLog/TP4/TP4_gRPC/contrats/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ contrats ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.6.0:test (default-test) @ contrats ---
 [INFO] 
 [INFO] ----------------< fr.umontpellier.hai704i:comparateur >-----------------
-[INFO] Building Comparateur 1.0.0
-[INFO]   from pom.xml
+[INFO] Building Comparateur 1.0.0                                         [3/3]
+[INFO]   from comparateur/pom.xml
 [INFO] --------------------------------[ jar ]---------------------------------
 [INFO] 
 [INFO] --- resources:3.5.0:resources (default-resources) @ comparateur ---
 [INFO] Copying 1 resource from src/main/resources to target/classes
 [INFO] 
 [INFO] --- compiler:3.16.0:compile (default-compile) @ comparateur ---
-[INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
 [INFO] Recompiling the module because of changed dependency.
-[INFO] Compiling 19 source files with javac [debug release 17] to target/classes
+[INFO] Compiling 20 source files with javac [debug release 17] to target/classes
 [INFO] 
 [INFO] --- resources:3.5.0:testResources (default-testResources) @ comparateur ---
-[INFO] skip non existing resourceDirectory /home/etudiant/TP4_gRPC/comparateur/src/test/resources
+[INFO] skip non existing resourceDirectory /home/raxof/personal/ArchiLog/TP4/TP4_gRPC/comparateur/src/test/resources
 [INFO] 
 [INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ comparateur ---
 [INFO] Recompiling the module because of changed dependency.
@@ -28,17 +67,41 @@
 [INFO]  T E S T S
 [INFO] -------------------------------------------------------
 [INFO] Running fr.umontpellier.hai704i.comparateur.AgenceGrpcTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.169 s -- in fr.umontpellier.hai704i.comparateur.AgenceGrpcTest
+16:46:26.816 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [null] comparateur appelle agence1 : RechercherOffres, deadline : 1.985418765s from now
+16:46:26.840 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [null] comparateur : RechercherOffres de agence1 terminé : OK
+16:46:26.856 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [null] comparateur appelle agence1 : Reserver, deadline : 1.997677054s from now
+16:46:26.858 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [null] comparateur : Reserver de agence1 terminé : OK
+16:46:26.860 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [null] comparateur appelle agence1 : Reserver, deadline : 1.999917009s from now
+16:46:26.861 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [null] comparateur : Reserver de agence1 terminé : NOT_FOUND
+16:46:26.863 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [null] comparateur appelle agence1 : Reserver, deadline : 1.999932987s from now
+16:46:26.863 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [null] comparateur : Reserver de agence1 terminé : UNAVAILABLE
+16:46:26.869 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [0bbac9fd-83e8-42ae-a574-2bbe2f0e1655] comparateur appelle agence1 : RechercherOffres, deadline : 1.999672741s from now
+16:46:26.870 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [0bbac9fd-83e8-42ae-a574-2bbe2f0e1655] comparateur : RechercherOffres de agence1 terminé : OK
+16:46:26.870 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [0bbac9fd-83e8-42ae-a574-2bbe2f0e1655] comparateur appelle agence2 : RechercherOffres, deadline : 1.999847561s from now
+16:46:26.871 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [0bbac9fd-83e8-42ae-a574-2bbe2f0e1655] comparateur : RechercherOffres de agence2 terminé : OK
+16:46:26.872 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [ab5f76f4-0053-474c-9c1c-16d293784648] comparateur appelle agence1 : RechercherOffres, deadline : 1.999964234s from now
+16:46:26.872 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [ab5f76f4-0053-474c-9c1c-16d293784648] comparateur : RechercherOffres de agence1 terminé : OK
+16:46:26.873 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [ab5f76f4-0053-474c-9c1c-16d293784648] comparateur appelle agence2 : RechercherOffres, deadline : 1.999972670s from now
+16:46:26.873 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [ab5f76f4-0053-474c-9c1c-16d293784648] comparateur : RechercherOffres de agence2 terminé : OK
+16:46:26.877 [main] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [ab5f76f4-0053-474c-9c1c-16d293784648] comparateur appelle agence2 : RechercherOffres, deadline : 0.998754483s from now
+16:46:26.878 [grpc-default-executor-0] INFO fr.umontpellier.hai704i.comparateur.grpc.AgenceGrpc -- [ab5f76f4-0053-474c-9c1c-16d293784648] comparateur : RechercherOffres de agence2 terminé : UNAVAILABLE
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.205 s -- in fr.umontpellier.hai704i.comparateur.AgenceGrpcTest
 [INFO] Running fr.umontpellier.hai704i.comparateur.ComparateurTest
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.427 s -- in fr.umontpellier.hai704i.comparateur.ComparateurTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.413 s -- in fr.umontpellier.hai704i.comparateur.ComparateurTest
 [INFO] 
 [INFO] Results:
 [INFO] 
-[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
 [INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for TP4 gRPC : hôtels, agences, comparateur 1.0.0:
+[INFO] 
+[INFO] TP4 gRPC : hôtels, agences, comparateur ............ SUCCESS [  0.002 s]
+[INFO] Contrats gRPC ...................................... SUCCESS [  3.102 s]
+[INFO] Comparateur ........................................ SUCCESS [  1.677 s]
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
-[INFO] Total time:  5.639 s
-[INFO] Finished at: 2026-12-13T22:59:32+01:00
+[INFO] Total time:  5.047 s
+[INFO] Finished at: 2026-12-19T16:46:27+01:00
 [INFO] ------------------------------------------------------------------------

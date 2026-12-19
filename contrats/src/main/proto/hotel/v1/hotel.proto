@@ -14,7 +14,7 @@ option java_package = "fr.umontpellier.hai704i.contrats.hotel.v1";
 option java_multiple_files = true;
 
 // ---------------------------------------------------------------------------------------------------------
-// Le service : quatre méthodes unaires.
+// Le service : quatre méthodes unaires, plus un flux client (bonus B).
 // Un hôtel répond vite et d'un bloc à partir de ses propres données : un flux n'apporterait rien ici.
 // Le flux est le rôle de l'agence (A5), qui attend plusieurs hôtels de vitesses différentes.
 // ---------------------------------------------------------------------------------------------------------
