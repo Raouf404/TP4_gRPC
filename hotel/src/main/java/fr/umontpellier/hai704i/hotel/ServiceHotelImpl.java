@@ -10,6 +10,8 @@ import java.nio.file.Path;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,13 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
 
     /** Vérifier puis enregistrer se font sous ce verrou : deux demandes sur la même chambre passent l'une après l'autre. */
     private final Object verrou = new Object();
+
+    private static final String HOTELIER = "hotelier";
+
+    private record Fermee(String offreId, LocalDate debut, LocalDate fin) {}
+
+    // shortcut: fermetures en mémoire, perdues au redémarrage ; les persister (comme les réservations) si le bonus devait durer.
+    private final List<Fermee> fermetures = new ArrayList<>();
 
     ServiceHotelImpl(HotelConfig config, Catalogue catalogue, Reservations reservations) {
         this.config = config;
@@ -42,6 +51,7 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
                     .filter(c -> c.nbLits() >= personnes)
                     .filter(c -> partenaire.prix(c.prixNuitCentimes()) * p.nuits() <= plafond)
                     .filter(c -> !reservations.chambrePrise(c.id(), p.arrivee(), p.depart()))
+                    .filter(c -> !fermee(c.id(), p.arrivee(), p.depart()))
                     .forEach(c -> rep.addOffres(offre(c, p.nuits(), partenaire)));
             out.onNext(rep.build());
             out.onCompleted();
@@ -131,7 +141,8 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
                     if (personnes > chambre.nbLits()) {
                         throw invalide("nombre de personnes impossible : " + chambre.nbLits() + " lits au plus");
                     }
-                    if (reservations.chambrePrise(chambre.id(), p.arrivee(), p.depart())) {
+                    if (reservations.chambrePrise(chambre.id(), p.arrivee(), p.depart())
+                            || fermee(chambre.id(), p.arrivee(), p.depart())) {
                         throw Status.FAILED_PRECONDITION
                                 .withDescription("chambre déjà réservée pour au moins une de ces nuits").asRuntimeException();
                     }
@@ -146,6 +157,63 @@ class ServiceHotelImpl extends ServiceHotelGrpc.ServiceHotelImplBase {
             out.onCompleted();
         } catch (StatusRuntimeException e) {
             out.onError(e);
+        }
+    }
+
+    @Override
+    public StreamObserver<Fermeture> declarerFermetures(StreamObserver<BilanFermetures> out) {
+        if (!HOTELIER.equals(IdentiteAgence.AGENCE.get())) {
+            out.onError(Status.PERMISSION_DENIED.withDescription("réservé à l'hôtelier").asRuntimeException());
+            return new StreamObserver<>() {
+                public void onNext(Fermeture f) {}
+                public void onError(Throwable t) {}
+                public void onCompleted() {}
+            };
+        }
+        var recues = new ArrayList<Fermee>();
+        return new StreamObserver<>() {
+            boolean refuse;
+
+            @Override
+            public void onNext(Fermeture f) {
+                if (refuse) {
+                    return;
+                }
+                try {
+                    var p = periode(Sejour.newBuilder().setArrivee(f.getDebut()).setDepart(f.getFin()).setNbPersonnes(1).build());
+                    if (catalogue.parId(f.getOffreId()).isEmpty()) {
+                        throw Status.NOT_FOUND.withDescription("offre inconnue : " + f.getOffreId()).asRuntimeException();
+                    }
+                    recues.add(new Fermee(f.getOffreId(), p.arrivee(), p.depart()));
+                } catch (StatusRuntimeException e) {
+                    refuse = true;
+                    out.onError(e);
+                }
+            }
+
+            @Override
+            public void onError(Throwable t) {
+                // le client a annulé : rien n'est appliqué
+            }
+
+            @Override
+            public void onCompleted() {
+                if (refuse) {
+                    return;
+                }
+                synchronized (verrou) {
+                    fermetures.addAll(recues);
+                }
+                out.onNext(BilanFermetures.newBuilder().setRecues(recues.size()).build());
+                out.onCompleted();
+            }
+        };
+    }
+
+    private boolean fermee(String offreId, LocalDate arrivee, LocalDate depart) {
+        synchronized (verrou) {
+            return fermetures.stream().anyMatch(f -> f.offreId().equals(offreId)
+                    && f.debut().isBefore(depart) && f.fin().isAfter(arrivee));
         }
     }
 

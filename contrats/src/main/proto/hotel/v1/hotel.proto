@@ -30,6 +30,12 @@ service ServiceHotel {
 
   // Réserver. Rejouable : la même cle_idempotence rend la même réservation, sans en créer une seconde.
   rpc Reserver (ReserverRequete) returns (ReserverReponse);
+
+  // Bonus B : l'hôtelier envoie en un seul appel les fermetures de toute une saison (flux client).
+  // Un appel unaire par chambre multiplierait les allers-retours et laisserait la saison à moitié appliquée en cas de panne ;
+  // un message unique géant n'aurait pas de borne de taille ; un flux serveur va dans l'autre sens.
+  // Tout ou rien : rien n'est appliqué avant la fin d'envoi, et une entrée invalide annule tout.
+  rpc DeclarerFermetures (stream Fermeture) returns (BilanFermetures);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -80,6 +86,17 @@ message ReserverReponse {
   Reservation reservation = 1;
   // true si cette demande avait déjà été traitée (rejeu) : rien n'a été créé cette fois.
   bool deja_traitee = 2;
+}
+
+// Une chambre indisponible de debut (inclus) à fin (exclu).
+message Fermeture {
+  string offre_id = 1;
+  Date debut = 2;
+  Date fin = 3;
+}
+
+message BilanFermetures {
+  int32 recues = 1;
 }
 
 // ---------------------------------------------------------------------------------------------------------
