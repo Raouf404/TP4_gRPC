@@ -24,7 +24,7 @@ Fichier : `contrats/src/main/proto/hotel/v1/hotel.proto`
 | `Reserver` | crée une réservation, rejouable | unaire | une demande, une référence |
 
 **Le séjour dans `ConsulterOffre`** : le sujet dit « par son identifiant ». Nous demandons aussi le séjour, parce
-que l'offre affiche un prix de séjour (tarif partenaire × nombre de nuits) et une disponibilité, qui n'ont pas de
+que l'offre affiche un prix de séjour (tarif partenaire × nombre de nuits), qui n'a pas de
 sens sans dates. Sans séjour, il faudrait rendre un prix par nuit, différent de celui de la recherche ; le client
 comparerait deux prix qui ne disent pas la même chose.
 
